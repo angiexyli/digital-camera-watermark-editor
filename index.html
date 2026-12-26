@@ -1,0 +1,1833 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>Digital Camera Watermark Editor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fff8fb;
+        --panel: #ffffff;
+        --panel-2: #f2f9ff;
+        --ink: #46536b;
+        --muted: #6d7d95;
+        --line: #e3eef8;
+        --pink: #ffd3e6;
+        --pink-soft: #fff0f6;
+        --pink-deep: #c05a8c;
+        --pink-border: #f2a9c9;
+        --blue: #c9e7ff;
+        --blue-soft: #eef7ff;
+        --blue-deep: #5b9bd5;
+        --blue-border: #a5d2f5;
+        --accent: #e58bb4;
+        --stage: #f4faff;
+        --stage-line: #dceefc;
+        --chip: #ffffff;
+        --radius: 14px;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Nunito", system-ui, -apple-system, sans-serif;
+        background: linear-gradient(135deg, #fff5f9 0%, #ffffff 45%, #f0f8ff 100%);
+        background-attachment: fixed;
+        color: var(--ink);
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, select, input { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      button:focus-visible, input:focus-visible, select:focus-visible {
+        outline: 2px solid var(--blue-deep);
+        outline-offset: 2px;
+      }
+
+      .app {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 384px;
+        height: 100dvh;
+      }
+
+      /* ---------- Stage ---------- */
+      .stage-wrap {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        padding: 14px 16px 12px;
+        gap: 12px;
+      }
+      .toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .btn {
+        min-height: 40px;
+        padding: 8px 16px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--chip);
+        font-weight: 600;
+        font-size: 14px;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .btn:hover { border-color: var(--pink-border); }
+      .btn.primary {
+        background: linear-gradient(120deg, #ffd9e9, #cfeaff);
+        border-color: transparent;
+        color: var(--ink);
+      }
+      .btn.primary:hover { filter: brightness(1.04); border-color: transparent; }
+      .btn.icon { padding: 8px 11px; }
+      .toolbar .spacer { flex: 1; }
+      .file-info {
+        font-family: "Barlow Semi Condensed", sans-serif; font-weight: 600; letter-spacing: .04em;
+        font-size: 12.5px;
+        color: var(--muted);
+        max-width: 260px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .stage {
+        flex: 1;
+        min-height: 0;
+        background:
+          radial-gradient(120% 90% at 50% 0%, #ffffff 0%, var(--stage) 55%, #fff5f9 100%);
+        border: 1px solid var(--stage-line);
+        border-radius: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 22px;
+        position: relative;
+        overflow: hidden;
+      }
+      .stage.dragging { outline: 2px dashed var(--accent); outline-offset: -10px; }
+      .stage canvas {
+        max-width: 100%;
+        max-height: 100%;
+        width: auto;
+        height: auto;
+        border-radius: 3px;
+        box-shadow: 0 18px 50px rgba(150,190,235,.30), 0 2px 10px rgba(229,139,180,.14);
+        display: block;
+      }
+      .drop-hint {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        font-family: "Barlow Semi Condensed", sans-serif; font-weight: 600; letter-spacing: .04em;
+        font-size: 18px;
+        letter-spacing: .12em;
+        color: var(--pink-deep);
+        background: rgba(255,255,255,.78);
+        pointer-events: none;
+      }
+      .stage.dragging .drop-hint { display: flex; }
+      .stage canvas.crop-draggable {
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .stage canvas.crop-dragging { cursor: grabbing; }
+      .crop-hint-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 10px;
+        padding: 9px 12px;
+        background: var(--pink-soft);
+        border: 1px solid var(--pink-border);
+        border-radius: 12px;
+      }
+      .crop-hint-row p {
+        margin: 0;
+        flex: 1;
+        font-size: 13px;
+        line-height: 1.4;
+        color: var(--ink);
+      }
+      .crop-hint-row .btn { min-height: 36px; padding: 6px 13px; flex: none; }
+      .stage-note {
+        margin: 0;
+        font-size: 13px;
+        color: var(--muted);
+        text-align: center;
+      }
+      .stage-note .rec { color: var(--accent); font-family: "Barlow Semi Condensed", sans-serif; font-weight: 600; letter-spacing: .04em; }
+
+      /* ---------- Panel ---------- */
+      .panel {
+        background: linear-gradient(180deg, #ffffff 0%, #fffafd 55%, #f7fcff 100%);
+        border-left: 1px solid var(--pink-soft);
+        overflow-y: auto;
+        padding: 18px 18px 28px;
+        min-height: 0;
+      }
+      .panel h1 {
+        font-weight: 800;
+        font-size: 20px;
+        margin: 0 0 4px;
+        letter-spacing: -.01em;
+      }
+      .panel .sub {
+        margin: 0 0 18px;
+        font-size: 13.5px;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+      section.block {
+        border-top: 1px solid var(--line);
+        padding: 16px 0 6px;
+      }
+      section.block:first-of-type { border-top: none; padding-top: 2px; }
+      .block-head {
+        display: flex;
+        align-items: baseline;
+        gap: 9px;
+        margin-bottom: 12px;
+      }
+      .block-head .no {
+        font-family: "Barlow Semi Condensed", sans-serif; font-weight: 600; letter-spacing: .04em;
+        font-size: 12px;
+        color: var(--pink-deep);
+        background: var(--pink-soft);
+        border: 1px solid var(--pink-border);
+        border-radius: 5px;
+        padding: 1px 5px;
+      }
+      .block-head h2 { font-size: 15.5px; font-weight: 800; margin: 0; }
+      .field { margin-bottom: 12px; }
+      .field > label, .field-label {
+        display: block;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--muted);
+        margin-bottom: 6px;
+        letter-spacing: .02em;
+      }
+      .row { display: flex; gap: 8px; }
+      .row > * { flex: 1; min-width: 0; }
+      input[type="text"], input[type="date"], input[type="time"], select {
+        width: 100%;
+        min-height: 40px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: var(--chip);
+        font-size: 14.5px;
+      }
+      input[type="text"].mono { font-family: "Barlow Semi Condensed", sans-serif; font-weight: 600; letter-spacing: .04em; letter-spacing: .04em; }
+
+      .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+      .seg button {
+        min-height: 38px;
+        padding: 7px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--chip);
+        font-size: 13.5px;
+        font-weight: 600;
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--blue-soft);
+        border-color: var(--blue-border);
+        color: var(--ink);
+      }
+      .seg.accent button[aria-pressed="true"] {
+        background: var(--pink-soft);
+        border-color: var(--pink-border);
+        color: var(--ink);
+      }
+
+      .swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .swatch {
+        width: 38px; height: 38px;
+        border-radius: 50%;
+        border: 2px solid var(--line);
+        padding: 0;
+        position: relative;
+      }
+      .swatch[aria-pressed="true"] {
+        border-color: var(--blue-border);
+        box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--blue-border);
+      }
+      .swatch-custom {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+        min-height: 38px;
+      }
+      input[type="color"] {
+        width: 38px; height: 38px;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        padding: 2px;
+        background: var(--chip);
+        cursor: pointer;
+      }
+
+      .pos-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 52px);
+        gap: 6px;
+      }
+      .pos-grid button {
+        height: 40px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: var(--chip);
+        font-size: 16px;
+        line-height: 1;
+      }
+      .pos-grid button[aria-pressed="true"] {
+        background: var(--pink-soft);
+        border-color: var(--pink-border);
+        color: var(--pink-deep);
+      }
+      .pos-row { display: flex; gap: 14px; align-items: flex-start; }
+      .pos-row .grow { flex: 1; min-width: 0; }
+
+      .slider { margin-bottom: 10px; }
+      .slider .slider-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--muted);
+        margin-bottom: 2px;
+      }
+      .slider output {
+        font-family: "Barlow Semi Condensed", sans-serif; font-weight: 600; letter-spacing: .04em;
+        font-size: 12.5px;
+        color: var(--ink);
+      }
+      input[type="range"] {
+        width: 100%;
+        height: 36px;
+        margin: 0;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+      .slider-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+
+      .export-btn {
+        width: 100%;
+        min-height: 50px;
+        border-radius: 999px;
+        border: none;
+        background: linear-gradient(120deg, #ffd9e9, #cfeaff);
+        color: var(--ink);
+        font-size: 16px;
+        font-weight: 800;
+        margin: 4px 0 8px;
+      }
+      .export-btn:hover { filter: brightness(1.04); }
+      .btn.wide { width: 100%; justify-content: center; margin-bottom: 8px; }
+      .fineprint { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 8px 0 0; }
+      .linklike {
+        background: none; border: none; padding: 8px 2px;
+        min-height: 36px;
+        color: var(--accent);
+        font-weight: 600;
+        font-size: 13.5px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(22px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translateX(-50%) translateY(16px);
+        background: var(--ink);
+        color: var(--panel);
+        padding: 11px 18px;
+        border-radius: 999px;
+        font-size: 14px;
+        font-weight: 600;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .22s ease, transform .22s ease;
+        z-index: 50;
+        max-width: calc(100vw - 32px);
+        text-align: center;
+      }
+      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      @media (prefers-reduced-motion: reduce) {
+        .toast { transition: none; }
+      }
+      .hidden { display: none !important; }
+
+      @media (max-width: 900px) {
+        .app { grid-template-columns: 1fr; height: auto; }
+        .stage-wrap { padding: 12px 12px 4px; }
+        .stage { min-height: 320px; padding: 14px; }
+        .stage canvas { max-height: 58dvh; }
+        .panel {
+          border-left: none;
+          border-top: 1px solid var(--pink-soft);
+          overflow: visible;
+          margin-top: 10px;
+        }
+        .file-info { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <section class="stage-wrap" aria-label="Photo preview">
+        <div class="toolbar">
+          <button class="btn primary" id="uploadBtn" type="button">Upload photo</button>
+          <button class="btn" id="sampleBtn" type="button">Sample scene</button>
+          <button class="btn icon" id="rotateBtn" type="button" title="Rotate 90°" aria-label="Rotate photo 90 degrees">⟳</button>
+          <button class="btn icon" id="flipBtn" type="button" title="Flip horizontally" aria-label="Flip photo horizontally">⇋</button>
+          <span class="spacer"></span>
+          <span class="file-info" id="fileInfo">sample scene · 1600 × 1200</span>
+          <button class="btn primary" id="downloadTopBtn" type="button">Download</button>
+        </div>
+
+        <div class="stage" id="stage">
+          <canvas id="preview" width="1200" height="900" tabindex="0" role="img" aria-label="Preview of your photo with the date stamp applied."></canvas>
+          <div class="drop-hint">DROP PHOTO TO LOAD</div>
+        </div>
+
+        <p class="stage-note">
+          <span class="rec">● REC</span>&ensp;Drag &amp; drop a photo anywhere on the frame, paste from your clipboard, or tap Upload.
+          Everything happens on your device — photos never leave this page.
+        </p>
+      </section>
+
+      <aside class="panel" aria-label="Editor controls">
+        <h1>Digital Camera Watermark Editor</h1>
+        <p class="sub">Give any photo that early-2000s digital camera look — the golden DD/MM/YYYY date-and-time stamp a compact burned into the corner of the pixels, flash, grain and all. Then export it full-size.</p>
+
+        <!-- 1. Watermark -->
+        <section class="block">
+          <div class="block-head"><span class="no">01</span><h2>Watermark</h2></div>
+
+          <div class="field">
+            <span class="field-label">Style presets</span>
+            <div class="seg accent" id="stampPresets">
+              <button type="button" data-preset="dateTime" aria-pressed="true">Date + Time</button>
+              <button type="button" data-preset="bigDate" aria-pressed="false">Big Date</button>
+              <button type="button" data-preset="smallDate" aria-pressed="false">Small Date</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Font</span>
+            <div class="seg" id="fontSeg">
+              <button type="button" data-value="digicam" aria-pressed="true">Digicam</button>
+              <button type="button" data-value="alarm" aria-pressed="false">Alarm clock</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Stamp shows</span>
+            <div class="seg" id="modeSeg">
+              <button type="button" data-value="date" aria-pressed="true">Date</button>
+              <button type="button" data-value="custom" aria-pressed="false">Custom text</button>
+            </div>
+          </div>
+
+          <div id="dateFields">
+            <div class="field row">
+              <div>
+                <label for="dateInput">Date</label>
+                <input type="date" id="dateInput" />
+              </div>
+              <div>
+                <label for="timeInput">Time</label>
+                <input type="time" id="timeInput" />
+              </div>
+            </div>
+            <div class="field row">
+              <div>
+                <label for="formatSelect">Date format</label>
+                <select id="formatSelect">
+                  <option value="dmySlash">26/12/2026</option>
+                  <option value="ymdSlash">2026/12/26</option>
+                  <option value="mdy">12/26/2026</option>
+                  <option value="mdyDot">12.26.2026</option>
+                  <option value="dmy">26.12.2026</option>
+                  <option value="ymd">2026.12.26</option>
+                  <option value="yy">’26 12 26</option>
+                  <option value="mdy2">12.26.’26</option>
+                  <option value="long">26 DEC 2026</option>
+                </select>
+              </div>
+              <div>
+                <span class="field-label">Include time</span>
+                <div class="seg" id="timeSeg">
+                  <button type="button" data-value="off" aria-pressed="false">Off</button>
+                  <button type="button" data-value="on" aria-pressed="true">On</button>
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <button class="linklike" id="todayBtn" type="button">Use today’s date &amp; time</button>
+            </div>
+          </div>
+
+          <div class="field hidden" id="customField">
+            <label for="customText">Custom stamp text</label>
+            <input type="text" id="customText" class="mono" value="SUMMER ’26" maxlength="40" />
+          </div>
+
+          <div class="field">
+            <label for="extraText">Extra line <span style="font-weight:500">(optional — place, camera, anything)</span></label>
+            <input type="text" id="extraText" class="mono" placeholder="e.g. TOKYO · POWERSHOT" maxlength="40" />
+          </div>
+
+          <div class="field pos-row">
+            <div>
+              <span class="field-label">Corner</span>
+              <div class="pos-grid" id="posGrid" role="group" aria-label="Watermark corner">
+                <button type="button" data-value="tl" aria-pressed="false" aria-label="Top left">↖</button>
+                <button type="button" data-value="tr" aria-pressed="false" aria-label="Top right">↗</button>
+                <button type="button" data-value="bl" aria-pressed="false" aria-label="Bottom left">↙</button>
+                <button type="button" data-value="br" aria-pressed="true" aria-label="Bottom right">↘</button>
+              </div>
+            </div>
+            <div class="grow">
+              <span class="field-label">Colour</span>
+              <div class="swatches" id="swatches">
+                <button type="button" class="swatch" data-color="#e2a22c" style="background:#e2a22c" aria-pressed="true" aria-label="Digicam amber" title="Digicam amber"></button>
+                <button type="button" class="swatch" data-color="#ffc81e" style="background:#ffc81e" aria-pressed="false" aria-label="Digicam yellow" title="Digicam yellow"></button>
+                <button type="button" class="swatch" data-color="#ffffff" style="background:#ffffff" aria-pressed="false" aria-label="White" title="White"></button>
+                <label class="swatch-custom">
+                  <input type="color" id="customColor" value="#e2a22c" aria-label="Custom stamp colour" />
+                  Custom
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="slider-grid">
+            <div class="slider">
+              <div class="slider-head"><label for="sizeRange">Size</label><output id="sizeOut"></output></div>
+              <input type="range" id="sizeRange" min="1.5" max="9" step="0.1" />
+            </div>
+            <div class="slider">
+              <div class="slider-head"><label for="spacingRange">Spacing</label><output id="spacingOut"></output></div>
+              <input type="range" id="spacingRange" min="0" max="200" step="1" />
+            </div>
+            <div class="slider">
+              <div class="slider-head"><label for="opacityRange">Opacity</label><output id="opacityOut"></output></div>
+              <input type="range" id="opacityRange" min="30" max="100" step="1" />
+            </div>
+            <div class="slider">
+              <div class="slider-head"><label for="glowRange">Glow</label><output id="glowOut"></output></div>
+              <input type="range" id="glowRange" min="0" max="30" step="1" />
+            </div>
+            <div class="slider">
+              <div class="slider-head"><label for="insetRange">Inset from edge</label><output id="insetOut"></output></div>
+              <input type="range" id="insetRange" min="1" max="10" step="0.25" />
+            </div>
+            <div class="slider">
+              <div class="slider-head"><label for="tiltRange">Slight tilt</label><output id="tiltOut"></output></div>
+              <input type="range" id="tiltRange" min="-3" max="3" step="0.25" />
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Photo filter -->
+        <section class="block">
+          <div class="block-head"><span class="no">02</span><h2>Photo filter</h2></div>
+          <div class="field">
+            <div class="seg accent" id="lookPresets">
+              <button type="button" data-preset="original" aria-pressed="true">Original</button>
+              <button type="button" data-preset="flash" aria-pressed="false">Digicam flash</button>
+              <button type="button" data-preset="faded" aria-pressed="false">Faded film</button>
+              <button type="button" data-preset="golden" aria-pressed="false">Golden hour</button>
+              <button type="button" data-preset="mono" aria-pressed="false">B&amp;W</button>
+            </div>
+          </div>
+          <div class="slider-grid">
+            <div class="slider">
+              <div class="slider-head"><label for="brightRange">Brightness</label><output id="brightOut"></output></div>
+              <input type="range" id="brightRange" min="50" max="150" step="1" />
+            </div>
+            <div class="slider">
+              <div class="slider-head"><label for="contrastRange">Contrast</label><output id="contrastOut"></output></div>
+              <input type="range" id="contrastRange" min="50" max="150" step="1" />
+            </div>
+            <div class="slider">
+              <div class="slider-head"><label for="satRange">Saturation</label><output id="satOut"></output></div>
+              <input type="range" id="satRange" min="0" max="200" step="1" />
+            </div>
+            <div class="slider">
+              <div class="slider-head"><label for="warmRange">Warmth</label><output id="warmOut"></output></div>
+              <input type="range" id="warmRange" min="-50" max="50" step="1" />
+            </div>
+            <div class="slider">
+              <div class="slider-head"><label for="grainRange">Grain</label><output id="grainOut"></output></div>
+              <input type="range" id="grainRange" min="0" max="100" step="1" />
+            </div>
+            <div class="slider">
+              <div class="slider-head"><label for="vigRange">Vignette</label><output id="vigOut"></output></div>
+              <input type="range" id="vigRange" min="0" max="100" step="1" />
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Viewfinder overlays -->
+        <section class="block">
+          <div class="block-head"><span class="no">03</span><h2>Viewfinder</h2></div>
+          <div class="field">
+            <span class="field-label">Grid</span>
+            <div class="seg" id="gridSeg">
+              <button type="button" data-value="off" aria-pressed="true">Off</button>
+              <button type="button" data-value="on" aria-pressed="false">On</button>
+            </div>
+          </div>
+          <div class="slider">
+            <div class="slider-head"><label for="gridOpacityRange">Grid opacity</label><output id="gridOpacityOut"></output></div>
+            <input type="range" id="gridOpacityRange" min="20" max="100" step="1" />
+          </div>
+          <p class="fineprint">The white rule-of-thirds grid from a camera screen, drawn into the exported photo when it’s on.</p>
+        </section>
+
+        <!-- 4. Frame & crop -->
+        <section class="block">
+          <div class="block-head"><span class="no">04</span><h2>Frame &amp; crop</h2></div>
+          <div class="field">
+            <span class="field-label">Crop</span>
+            <div class="seg" id="cropSeg">
+              <button type="button" data-value="orig" aria-pressed="true">Original</button>
+              <button type="button" data-value="4:3" aria-pressed="false">4:3</button>
+              <button type="button" data-value="3:2" aria-pressed="false">3:2</button>
+              <button type="button" data-value="1:1" aria-pressed="false">1:1</button>
+              <button type="button" data-value="4:5" aria-pressed="false">4:5</button>
+              <button type="button" data-value="16:9" aria-pressed="false">16:9</button>
+            </div>
+            <div class="crop-hint-row hidden" id="cropHintRow">
+              <p>Drag the photo to choose the part you want. Double-click it to centre again.</p>
+              <button class="btn" id="centreCropBtn" type="button">Centre</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label">Border</span>
+            <div class="seg" id="frameSeg">
+              <button type="button" data-value="none" aria-pressed="true">None</button>
+              <button type="button" data-value="white" aria-pressed="false">White</button>
+              <button type="button" data-value="black" aria-pressed="false">Black</button>
+              <button type="button" data-value="instant" aria-pressed="false">Instant film</button>
+            </div>
+          </div>
+          <div class="slider">
+            <div class="slider-head"><label for="borderRange">Border thickness</label><output id="borderOut"></output></div>
+            <input type="range" id="borderRange" min="0.5" max="8" step="0.25" />
+          </div>
+        </section>
+
+        <!-- 5. Export -->
+        <section class="block">
+          <div class="block-head"><span class="no">05</span><h2>Export</h2></div>
+          <div class="field row">
+            <div>
+              <span class="field-label">Format</span>
+              <div class="seg" id="formatSeg">
+                <button type="button" data-value="png" aria-pressed="true">PNG</button>
+                <button type="button" data-value="jpg" aria-pressed="false">JPG</button>
+              </div>
+            </div>
+            <div>
+              <label for="exportWidth">Width</label>
+              <select id="exportWidth">
+                <option value="orig">Original size</option>
+                <option value="2560">2560 px</option>
+                <option value="2048">2048 px</option>
+                <option value="1600">1600 px</option>
+                <option value="1080">1080 px</option>
+              </div>
+            </div>
+          </div>
+          <button class="export-btn" id="downloadBtn" type="button">Download stamped photo</button>
+          <button class="btn wide" id="copyBtn" type="button">Copy image to clipboard</button>
+          <button class="btn wide" id="resetBtn" type="button">Reset all settings</button>
+          <p class="fineprint">
+            Want this on your own site or GitHub Pages? It’s a single self-contained file —
+            <button class="linklike" id="downloadHtmlBtn" type="button">download the editor as one HTML file</button>
+            and drop it in a repo as <span style="font-family:'Barlow Semi Condensed',sans-serif">index.html</span>.
+          </p>
+        </section>
+      </aside>
+    </div>
+
+    <input type="file" id="fileInput" accept="image/*" class="hidden" aria-hidden="true" tabindex="-1" />
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var DEFAULTS = {
+          mode: "date",
+          format: "dmySlash",
+          showTime: true,
+          customText: "SUMMER ’26",
+          extraText: "",
+          showExtra: false,
+          position: "br",
+          color: "#e2a22c",
+          size: 4.5,
+          opacity: 94,
+          glow: 2,
+          spacing: 100,
+          font: "digicam",
+          inset: 5.5,
+          tilt: 0,
+          brightness: 100,
+          contrast: 100,
+          saturation: 100,
+          warmth: 0,
+          grain: 0,
+          vignette: 0,
+          fade: 0,
+          flash: 0,
+          tintR: 0,
+          tintG: 0,
+          tintB: 0,
+          tintAlpha: 0,
+          grid: false,
+          gridOpacity: 40,
+          crop: "orig",
+          cropX: 0.5,
+          cropY: 0.5,
+          frame: "none",
+          border: 3,
+          exportFormat: "png",
+          rotation: 0,
+          flip: false
+        };
+        var state = Object.assign({}, DEFAULTS);
+
+        var source = null;        // HTMLImageElement or canvas
+        var sourceName = "sample scene";
+        var objectUrl = null;
+
+        var $ = function (id) { return document.getElementById(id); };
+        var preview = $("preview");
+        var stage = $("stage");
+        var toastEl = $("toast");
+        var toastTimer = null;
+
+        function toast(msg) {
+          toastEl.textContent = msg;
+          toastEl.classList.add("show");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2600);
+        }
+
+        /* ---------------- Sample scene ---------------- */
+        function makeSample() {
+          var c = document.createElement("canvas");
+          c.width = 1600; c.height = 1200;
+          var x = c.getContext("2d");
+          var sky = x.createLinearGradient(0, 0, 0, 780);
+          sky.addColorStop(0, "#2b3a67");
+          sky.addColorStop(0.45, "#7a5a8c");
+          sky.addColorStop(0.78, "#e8836b");
+          sky.addColorStop(1, "#f7b267");
+          x.fillStyle = sky;
+          x.fillRect(0, 0, 1600, 800);
+
+          // stars
+          x.fillStyle = "rgba(255,255,255,0.8)";
+          var seed = 42;
+          function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+          for (var i = 0; i < 90; i++) {
+            var sx = rnd() * 1600, sy = rnd() * 380, sr = rnd() * 1.8 + 0.4;
+            x.globalAlpha = 0.25 + rnd() * 0.6;
+            x.beginPath(); x.arc(sx, sy, sr, 0, Math.PI * 2); x.fill();
+          }
+          x.globalAlpha = 1;
+
+          // sun
+          var sun = x.createRadialGradient(1120, 640, 10, 1120, 640, 260);
+          sun.addColorStop(0, "rgba(255,236,190,0.95)");
+          sun.addColorStop(0.35, "rgba(255,190,110,0.55)");
+          sun.addColorStop(1, "rgba(255,160,90,0)");
+          x.fillStyle = sun;
+          x.fillRect(820, 340, 600, 600);
+          x.fillStyle = "#ffe9bd";
+          x.beginPath(); x.arc(1120, 640, 72, 0, Math.PI * 2); x.fill();
+
+          // mountain layers
+          function ridge(baseY, amp, color, s) {
+            x.fillStyle = color;
+            x.beginPath();
+            x.moveTo(0, 1200);
+            for (var px = 0; px <= 1600; px += 40) {
+              var py = baseY - Math.abs(Math.sin(px * 0.004 + s)) * amp - Math.sin(px * 0.011 + s * 2) * amp * 0.3;
+              x.lineTo(px, py);
+            }
+            x.lineTo(1600, 1200);
+            x.closePath(); x.fill();
+          }
+          ridge(760, 190, "#4a4470", 1.7);
+          ridge(850, 150, "#37335c", 4.2);
+
+          // lake
+          var lake = x.createLinearGradient(0, 830, 0, 1200);
+          lake.addColorStop(0, "#e8956d");
+          lake.addColorStop(0.25, "#8c5f7d");
+          lake.addColorStop(1, "#2e2a4a");
+          x.fillStyle = lake;
+          x.fillRect(0, 838, 1600, 362);
+          x.fillStyle = "rgba(255,220,170,0.5)";
+          for (var j = 0; j < 46; j++) {
+            var ly = 855 + rnd() * 300;
+            var lw = 30 + rnd() * 150 * (1 - (ly - 855) / 420);
+            var lx = 1120 - lw / 2 + (rnd() - 0.5) * 130;
+            x.globalAlpha = 0.12 + rnd() * 0.4;
+            x.fillRect(lx, ly, lw, 3);
+          }
+          x.globalAlpha = 1;
+
+          // foreground shore + pines
+          x.fillStyle = "#191731";
+          x.beginPath();
+          x.moveTo(0, 1200);
+          x.lineTo(0, 1010);
+          x.quadraticCurveTo(420, 940, 760, 1030);
+          x.quadraticCurveTo(1150, 1120, 1600, 1060);
+          x.lineTo(1600, 1200);
+          x.closePath(); x.fill();
+
+          function pine(px, py, h) {
+            x.fillStyle = "#12102a";
+            x.fillRect(px - h * 0.02, py - h * 0.16, h * 0.04, h * 0.16);
+            for (var t = 0; t < 3; t++) {
+              var w = h * (0.34 - t * 0.08);
+              var ty = py - h * (0.12 + t * 0.26);
+              x.beginPath();
+              x.moveTo(px - w / 2, ty);
+              x.lineTo(px + w / 2, ty);
+              x.lineTo(px, ty - h * 0.42);
+              x.closePath(); x.fill();
+            }
+          }
+          pine(150, 1085, 300); pine(260, 1110, 230); pine(70, 1120, 200);
+          pine(1420, 1105, 270); pine(1520, 1130, 210); pine(1330, 1135, 170);
+          pine(430, 1060, 150);
+
+          return c;
+        }
+
+        /* ---------------- Grain pattern ---------------- */
+        var noiseCanvas = (function () {
+          var c = document.createElement("canvas");
+          c.width = 256; c.height = 256;
+          var x = c.getContext("2d");
+          var img = x.createImageData(256, 256);
+          for (var i = 0; i < img.data.length; i += 4) {
+            var v = Math.floor(Math.random() * 255);
+            img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = 255;
+          }
+          x.putImageData(img, 0, 0);
+          return c;
+        })();
+
+        /* ---------------- Stamp text ---------------- */
+        var MONTHS = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+        function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+        function stampLines() {
+          var main;
+          if (state.mode === "custom") {
+            main = (state.customText || "").trim();
+          } else {
+            var dVal = $("dateInput").value;
+            var d = dVal ? new Date(dVal + "T12:00:00") : new Date();
+            var yy = pad(d.getFullYear() % 100);
+            var mm = pad(d.getMonth() + 1);
+            var dd = pad(d.getDate());
+            switch (state.format) {
+              case "mdy2":     main = mm + "." + dd + ".’" + yy; break;
+              case "mdy":      main = mm + "/" + dd + "/" + d.getFullYear(); break;
+              case "mdyDot":   main = mm + "." + dd + "." + d.getFullYear(); break;
+              case "dmy":      main = dd + "." + mm + "." + d.getFullYear(); break;
+              case "ymd":      main = d.getFullYear() + "." + mm + "." + dd; break;
+              case "ymdSlash": main = d.getFullYear() + "/" + mm + "/" + dd; break;
+              case "yy":       main = "’" + yy + " " + mm + " " + dd; break;
+              case "long":     main = dd + " " + MONTHS[d.getMonth()] + " " + d.getFullYear(); break;
+              default:         main = dd + "/" + mm + "/" + d.getFullYear();
+            }
+            if (state.showTime) {
+              var tVal = $("timeInput").value || "00:00";
+              main += "  " + tVal;
+            }
+          }
+          var lines = [];
+          var extra = (state.extraText || "").trim();
+          if (extra && (state.showExtra || state.mode === "custom")) lines.push({ text: extra, scale: 0.58 });
+          if (main) lines.push({ text: main, scale: 1 });
+          return lines;
+        }
+
+        function fontFor(sizePx) {
+          // Matched to the reference stamp: a humanist condensed sans at
+          // medium weight — footed "1", open-topped "4", straight-tailed
+          // "9", tall steep slashes, small squarish colon dots. Barlow
+          // Semi Condensed 500 has those digit shapes; the earlier
+          // mechanical condensed face, squeezed hard, read too narrow.
+          return "500 " + Math.round(sizePx) + "px 'Barlow Semi Condensed', Arial, sans-serif";
+        }
+
+        // Darkened version of the stamp colour for its thin brown edge
+        // and soft warm halo (gold #e2a22c -> a deep amber-brown).
+        function shade(hex, factor, alpha) {
+          var m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+          if (!m) return "rgba(107,74,18," + alpha + ")";
+          var n = parseInt(m[1], 16);
+          var r = Math.round(((n >> 16) & 255) * factor);
+          var g = Math.round(((n >> 8) & 255) * factor);
+          var b = Math.round((n & 255) * factor);
+          return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+        }
+
+        // Saturated, brightened version of the stamp colour for the
+        // glow halo, so the light bleeding into the photo matches
+        // the chosen colour: amber glows golden (#e2a22c -> about
+        // #ffb714), yellow glows warm yellow, and white gets a soft
+        // warm-white halo instead of a grey one.
+        function glowColor(hex, alpha) {
+          var m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+          if (!m) return "rgba(255,158,0," + alpha + ")";
+          var n = parseInt(m[1], 16);
+          var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+          if (r > 240 && g > 240 && b > 240) {
+            return "rgba(255,243,210," + alpha + ")";
+          }
+          var max = Math.max(r, g, b, 1);
+          var scale = 255 / max;
+          r = Math.round(r * scale);
+          g = Math.round(g * scale);
+          b = Math.round(b * scale);
+          // Push the weakest channel down so the halo reads saturated.
+          var min = Math.min(r, g, b);
+          if (r === min) r = Math.round(r * 0.35);
+          else if (g === min) g = Math.round(g * 0.35);
+          else b = Math.round(b * 0.35);
+          return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+        }
+
+        /* ---------------- Rendering ---------------- */
+        function orientedDims() {
+          var w = source.width, h = source.height;
+          return (state.rotation % 180 === 0) ? { w: w, h: h } : { w: h, h: w };
+        }
+
+        // Crop position is stored as a fraction (0–1) of the slack
+        // on each axis — 0.5 is centred — so the same position
+        // applies at preview scale, at full export resolution, and
+        // across ratio switches. Preview and export both come
+        // through here, so what you drag into frame is exactly
+        // what downloads.
+        function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+        function cropRect(ow, oh) {
+          if (state.crop === "orig") return { x: 0, y: 0, w: ow, h: oh };
+          var parts = state.crop.split(":");
+          var target = parseFloat(parts[0]) / parseFloat(parts[1]);
+          var cur = ow / oh;
+          var w, h;
+          if (cur > target) { h = oh; w = oh * target; }
+          else { w = ow; h = ow / target; }
+          return {
+            x: (ow - w) * clamp01(state.cropX),
+            y: (oh - h) * clamp01(state.cropY),
+            w: w, h: h
+          };
+        }
+        // The current crop plus how far it can slide on each axis.
+        // Dragging is only offered when the crop actually cuts
+        // part of the photo away (there is slack to move in).
+        function cropInfo() {
+          if (!source || state.crop === "orig") return null;
+          var od = orientedDims();
+          var crop = cropRect(od.w, od.h);
+          var slackX = od.w - crop.w;
+          var slackY = od.h - crop.h;
+          if (slackX <= 0.5 && slackY <= 0.5) return null;
+          return { crop: crop, slackX: slackX, slackY: slackY };
+        }
+
+        /* Photo filter, applied per-pixel rather than with ctx.filter:
+           iOS Safari long lacked canvas filters, so slider/preset looks
+           silently did nothing there — including B&W staying in colour.
+           Saturation 0 sets every channel to the same grey value and
+           skips warmth/tint, so mono is genuinely black and white. */
+        function applyPhotoFilter(ctx, x, y, w, h) {
+          var neutral = state.brightness === 100 && state.contrast === 100 &&
+            state.saturation === 100 && state.warmth === 0 &&
+            state.fade === 0 && state.tintAlpha === 0;
+          if (neutral) return;
+          var img = ctx.getImageData(x, y, w, h);
+          var d = img.data;
+          var bright = state.brightness / 100;
+          var contrast = state.contrast / 100;
+          var sat = state.saturation / 100;
+          var mono = sat === 0;
+          var warmR = mono ? 0 : state.warmth * 0.95;
+          var warmG = mono ? 0 : state.warmth * 0.28;
+          var warmB = mono ? 0 : -state.warmth * 0.95;
+          var lift = state.fade * 1.7;                 // faded-film lifted blacks
+          var fadeScale = 1 - lift / 255;
+          var ta = mono ? 0 : state.tintAlpha;
+          var keep = 1 - ta;
+          for (var i = 0; i < d.length; i += 4) {
+            var r = d[i] * bright, g = d[i + 1] * bright, b = d[i + 2] * bright;
+            r = (r - 127.5) * contrast + 127.5;
+            g = (g - 127.5) * contrast + 127.5;
+            b = (b - 127.5) * contrast + 127.5;
+            var grey = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            if (mono) {
+              r = g = b = grey;
+            } else {
+              r = grey + (r - grey) * sat;
+              g = grey + (g - grey) * sat;
+              b = grey + (b - grey) * sat;
+            }
+            r = (r + warmR) * fadeScale + lift;
+            g = (g + warmG) * fadeScale + lift;
+            b = (b + warmB) * fadeScale + lift;
+            if (ta > 0) {
+              r = r * keep + state.tintR * ta;
+              g = g * keep + state.tintG * ta;
+              b = b * keep + state.tintB * ta;
+            }
+            d[i] = r; d[i + 1] = g; d[i + 2] = b;
+          }
+          ctx.putImageData(img, x, y);
+        }
+
+        function renderTo(canvas, targetImgWidth) {
+          if (!source) return;
+          var od = orientedDims();
+          var crop = cropRect(od.w, od.h);
+          var imgW = Math.max(2, Math.round(targetImgWidth));
+          var imgH = Math.max(2, Math.round(imgW * crop.h / crop.w));
+
+          var border = 0, bottom = 0;
+          if (state.frame !== "none") {
+            border = Math.round(imgW * state.border / 100);
+            bottom = state.frame === "instant" ? Math.round(border * 3.6) : border;
+          }
+          canvas.width = imgW + border * 2;
+          canvas.height = imgH + border + bottom;
+
+          var ctx = canvas.getContext("2d");
+
+          // frame / background
+          if (state.frame === "black") ctx.fillStyle = "#111114";
+          else if (state.frame !== "none") ctx.fillStyle = "#ffffff";
+          else ctx.fillStyle = "#000000";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          // oriented source at output scale
+          var s = imgW / crop.w;
+          var oc = document.createElement("canvas");
+          oc.width = Math.max(2, Math.round(od.w * s));
+          oc.height = Math.max(2, Math.round(od.h * s));
+          var octx = oc.getContext("2d");
+          octx.translate(oc.width / 2, oc.height / 2);
+          octx.rotate(state.rotation * Math.PI / 180);
+          if (state.flip) octx.scale(-1, 1);
+          octx.drawImage(source, -source.width * s / 2, -source.height * s / 2, source.width * s, source.height * s);
+
+          // photo with the chosen filter
+          ctx.drawImage(oc, crop.x * s, crop.y * s, imgW, imgH, border, border, imgW, imgH);
+          applyPhotoFilter(ctx, border, border, imgW, imgH);
+
+          if (state.flash > 0) {
+            // Hard on-camera flash: a hot centre falling off to dark edges.
+            var fg = ctx.createRadialGradient(
+              border + imgW / 2, border + imgH / 2, Math.min(imgW, imgH) * 0.05,
+              border + imgW / 2, border + imgH / 2, Math.max(imgW, imgH) * 0.62
+            );
+            fg.addColorStop(0, "rgba(255,252,244," + (state.flash / 100 * 0.38).toFixed(3) + ")");
+            fg.addColorStop(1, "rgba(255,252,244,0)");
+            ctx.fillStyle = fg;
+            ctx.fillRect(border, border, imgW, imgH);
+          }
+
+          if (state.vignette > 0) {
+            var vg = ctx.createRadialGradient(
+              border + imgW / 2, border + imgH / 2, Math.min(imgW, imgH) * 0.42,
+              border + imgW / 2, border + imgH / 2, Math.max(imgW, imgH) * 0.72
+            );
+            vg.addColorStop(0, "rgba(0,0,0,0)");
+            vg.addColorStop(1, "rgba(0,0,0," + (state.vignette / 100 * 0.88).toFixed(3) + ")");
+            ctx.fillStyle = vg;
+            ctx.fillRect(border, border, imgW, imgH);
+          }
+
+          if (state.grain > 0) {
+            ctx.save();
+            ctx.globalAlpha = state.grain / 100 * 0.4;
+            ctx.globalCompositeOperation = "overlay";
+            var pat = ctx.createPattern(noiseCanvas, "repeat");
+            ctx.fillStyle = pat;
+            ctx.fillRect(border, border, imgW, imgH);
+            ctx.restore();
+          }
+
+          drawViewfinder(ctx, border, border, imgW, imgH);
+          drawStamp(ctx, border, border, imgW, imgH);
+          return { imgW: imgW, imgH: imgH, border: border, bottom: bottom };
+        }
+
+        /* Camera-screen grid, drawn over the photo area (inside any
+           border) so exports match the preview exactly. */
+        function drawViewfinder(ctx, ox, oy, imgW, imgH) {
+          if (!state.grid) return;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(ox, oy, imgW, imgH);
+          ctx.clip();
+          ctx.strokeStyle = "rgba(255,255,255," + (state.gridOpacity / 100).toFixed(2) + ")";
+          ctx.lineWidth = Math.max(1, imgW * 0.002);
+          ctx.shadowColor = "rgba(0,0,0,0.35)";
+          ctx.shadowBlur = Math.max(1, imgW * 0.002);
+          ctx.beginPath();
+          [1 / 3, 2 / 3].forEach(function (f) {
+            ctx.moveTo(ox + imgW * f, oy);
+            ctx.lineTo(ox + imgW * f, oy + imgH);
+            ctx.moveTo(ox, oy + imgH * f);
+            ctx.lineTo(ox + imgW, oy + imgH * f);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+
+
+        /* Alarm-clock font: hand-drawn seven-segment digits — every
+           number built from straight bars with small gaps at the
+           joints, like a digital alarm clock. Drawn on canvas rather
+           than loaded as a webfont so it exports reliably. Letters
+           (extra line / custom text) fall back to the condensed face
+           centred in the same cell, since seven segments can't spell
+           most words legibly. */
+        var SEGMENTS = {
+          "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd",
+          "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc",
+          "8": "abcdefg", "9": "abcdfg", "-": "g"
+        };
+        function segPath(ctx, seg, x, y, w, h, t) {
+          var gap = t * 0.38, half = t / 2;
+          ctx.beginPath();
+          if (seg === "a" || seg === "g" || seg === "d") {
+            var cy = seg === "a" ? y + half : seg === "g" ? y + h / 2 : y + h - half;
+            ctx.moveTo(x + gap, cy);
+            ctx.lineTo(x + gap + half, cy - half);
+            ctx.lineTo(x + w - gap - half, cy - half);
+            ctx.lineTo(x + w - gap, cy);
+            ctx.lineTo(x + w - gap - half, cy + half);
+            ctx.lineTo(x + gap + half, cy + half);
+          } else {
+            var cx = (seg === "f" || seg === "e") ? x + half : x + w - half;
+            var top = (seg === "f" || seg === "b") ? y + gap : y + h / 2 + gap;
+            var bot = (seg === "f" || seg === "b") ? y + h / 2 - gap : y + h - gap;
+            ctx.moveTo(cx, top);
+            ctx.lineTo(cx + half, top + half);
+            ctx.lineTo(cx + half, bot - half);
+            ctx.lineTo(cx, bot);
+            ctx.lineTo(cx - half, bot - half);
+            ctx.lineTo(cx - half, top + half);
+          }
+          ctx.closePath();
+        }
+        function drawAlarmChar(ctx, ch, x, y, fs, mode) {
+          var w = fs * 0.52, h = fs, t = w * 0.19;
+          if (ch === " ") return;
+          if (SEGMENTS[ch]) {
+            var segs = SEGMENTS[ch];
+            for (var i = 0; i < segs.length; i++) {
+              segPath(ctx, segs[i], x, y, w, h, t);
+              if (mode === "stroke") {
+                ctx.lineWidth = Math.max(1, fs * 0.04);
+                ctx.stroke();
+              } else ctx.fill();
+            }
+            return;
+          }
+          if (ch === "/" || ch === "\\") {
+            ctx.save();
+            ctx.strokeStyle = mode === "stroke" ? ctx.strokeStyle : ctx.fillStyle;
+            ctx.lineWidth = t;
+            ctx.lineCap = "butt";
+            ctx.beginPath();
+            if (ch === "/") { ctx.moveTo(x + w * 0.22, y + h); ctx.lineTo(x + w * 0.78, y); }
+            else { ctx.moveTo(x + w * 0.22, y); ctx.lineTo(x + w * 0.78, y + h); }
+            ctx.stroke();
+            ctx.restore();
+            return;
+          }
+          if (ch === ":" || ch === ";" || ch === "." || ch === ",") {
+            var d = t * 1.15, cx = x + w / 2 - d / 2;
+            var dots = (ch === ":" || ch === ";") ? [y + h * 0.27 - d / 2, y + h * 0.73 - d / 2]
+                                                   : [y + h - d];
+            dots.forEach(function (dy) {
+              if (mode === "stroke") {
+                ctx.lineWidth = Math.max(1, fs * 0.04);
+                ctx.strokeRect(cx, dy, d, d);
+              } else ctx.fillRect(cx, dy, d, d);
+            });
+            return;
+          }
+          if (ch === "'" || ch === "’") {
+            ctx.save();
+            ctx.strokeStyle = mode === "stroke" ? ctx.strokeStyle : ctx.fillStyle;
+            ctx.lineWidth = t * 0.9;
+            ctx.lineCap = "butt";
+            ctx.beginPath();
+            ctx.moveTo(x + w * 0.42, y + h * 0.2);
+            ctx.lineTo(x + w * 0.62, y);
+            ctx.stroke();
+            ctx.restore();
+            return;
+          }
+          ctx.font = fontFor(fs * 1.04);
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          if (mode === "stroke") {
+            ctx.lineWidth = Math.max(1, fs * 0.04);
+            ctx.strokeText(ch, x + w / 2, y - fs * 0.07);
+          } else ctx.fillText(ch, x + w / 2, y - fs * 0.07);
+        }
+        // Far-spaced on the photo itself: at the Spacing slider's
+        // default 100% the gap between characters is about 0.9x a
+        // digit width, so roughly a whole digit's worth of space
+        // sits between numbers — slashes and the colon get the
+        // same wide cell, and the double space between date and
+        // time stays the widest break. The slider scales that gap
+        // (0% = cells touching, 200% = double the gap). It only
+        // affects the stamp on the photo, never UI labels.
+        function alarmGap(fs) {
+          return fs * 0.52 * 0.9 * (state.spacing / 100);
+        }
+        function alarmLineWidth(text, fs) {
+          if (!text) return 0;
+          var w = fs * 0.52, gap = alarmGap(fs);
+          return text.length * (w + gap) - gap;
+        }
+        function drawAlarmLine(ctx, text, startX, y, fs, glowT) {
+          var w = fs * 0.52, advance = w + alarmGap(fs);
+          function pass(mode) {
+            for (var i = 0; i < text.length; i++) {
+              drawAlarmChar(ctx, text[i], startX + i * advance, y, fs, mode);
+            }
+          }
+          ctx.shadowColor = "transparent";
+          ctx.shadowBlur = 0;
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = shade(state.color, 0.42, 0.3);
+          pass("stroke");
+          if (glowT > 0) {
+            var blur = fs * (0.12 + glowT * 0.58);
+            ctx.fillStyle = glowColor(state.color, 1);
+            ctx.shadowColor = glowColor(state.color, 0.55 + glowT * 0.4);
+            for (var p = 0; p < 4; p++) {
+              ctx.shadowBlur = blur * (1 - p * 0.18);
+              pass("fill");
+            }
+            ctx.shadowBlur = 0;
+          }
+          ctx.fillStyle = state.color;
+          pass("fill");
+          pass("fill");
+        }
+
+        // Digicam letter-spacing for the Spacing slider: 100% is
+        // the usual 0.06em tracking; moving the slider tightens
+        // below that (negative tracking at the low end) or spreads
+        // the digits wide, so the change is clearly visible.
+        function digicamTracking(sizePx) {
+          return sizePx * (0.06 + (state.spacing / 100 - 1) * 0.16);
+        }
+
+        function drawStamp(ctx, ox, oy, imgW, imgH) {
+          var lines = stampLines();
+          if (!lines.length) return;
+          var baseSize = imgW * state.size / 100;
+          var inset = imgW * state.inset / 100;
+          var isRight = state.position === "tr" || state.position === "br";
+          var isBottom = state.position === "bl" || state.position === "br";
+          var anchorX = isRight ? ox + imgW - inset : ox + inset;
+          var isAlarm = state.font === "alarm";
+          if (isAlarm) {
+            // The far spacing makes the stamp wide; shrink the
+            // digits a little if needed so the whole line still
+            // fits inside the frame at the usual margin.
+            var widest = 0;
+            lines.forEach(function (l) {
+              widest = Math.max(widest, alarmLineWidth(l.text, baseSize * l.scale));
+            });
+            var avail = Math.min(imgW - inset - imgW * 0.02, imgW * 0.94);
+            if (widest > avail) baseSize *= avail / widest;
+          } else if (state.spacing > 100) {
+            // Wide spacing can push the digicam stamp past the
+            // frame; shrink the digits to fit instead of clipping.
+            // (At or below 100% the stamp only gets narrower from
+            // its corner anchor, so no fit pass is needed.)
+            var availD = Math.min(imgW - inset - imgW * 0.02, imgW * 0.94);
+            var widestD = 0;
+            ctx.save();
+            lines.forEach(function (l) {
+              ctx.font = fontFor(baseSize * l.scale);
+              try { ctx.letterSpacing = digicamTracking(baseSize).toFixed(2) + "px"; } catch (e) {}
+              widestD = Math.max(widestD, ctx.measureText(l.text).width * 0.9);
+            });
+            ctx.restore();
+            if (widestD > availD) baseSize *= availD / widestD;
+          }
+          // Lift the em box a touch so the digit baseline itself sits
+          // about 8.5% of the frame height up from the bottom edge,
+          // well inside the frame like the reference photo.
+          var lift = baseSize * 0.12;
+          var anchorY = isBottom ? oy + imgH - inset - lift : oy + inset + lift;
+          // Glow strength 0–30 from the slider; the default 2 is a
+          // faintly glowing stamp, 0 turns the halo off entirely.
+          var glowT = Math.max(0, Math.min(1, state.glow / 30));
+
+          ctx.save();
+          ctx.translate(anchorX, anchorY);
+          ctx.rotate(state.tilt * Math.PI / 180);
+          // A digicam's burned-in digits sat level, tall and a touch
+          // narrower than the typeface's natural width — a gentle
+          // squeeze only, so the shapes stay humanist, not mechanical.
+          if (!isAlarm) ctx.transform(0.9, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = state.opacity / 100;
+          ctx.textAlign = isRight ? "right" : "left";
+          ctx.textBaseline = "top";
+          try {
+            // Digits breathe: noticeable tracking, wider still across
+            // the double space between date and time.
+            ctx.letterSpacing = isAlarm ? "0px" : digicamTracking(baseSize).toFixed(2) + "px";
+          } catch (e) {}
+
+          var lineGap = baseSize * 0.3;
+          var totalH = 0;
+          lines.forEach(function (l) { totalH += baseSize * l.scale; });
+          totalH += lineGap * (lines.length - 1);
+
+          var y = isBottom ? -totalH : 0;
+          lines.forEach(function (l) {
+            var fs = baseSize * l.scale;
+            if (isAlarm) {
+              drawAlarmLine(ctx, l.text,
+                isRight ? -alarmLineWidth(l.text, fs) : 0, y, fs, glowT);
+            } else {
+              ctx.font = fontFor(fs);
+              ctx.textAlign = isRight ? "right" : "left";
+              ctx.textBaseline = "top";
+              // Thin darker-brown edge first, kept light so it helps
+              // the digits separate from the photo without cutting
+              // into the glow that is layered over it.
+              ctx.shadowColor = "transparent";
+              ctx.shadowBlur = 0;
+              ctx.lineJoin = "round";
+              ctx.lineWidth = Math.max(1, fs * 0.04);
+              ctx.strokeStyle = shade(state.color, 0.42, 0.3);
+              ctx.strokeText(l.text, 0, y);
+              if (glowT > 0) {
+                // Glowing LED look: several passes of the glyphs
+                // with a large soft shadow in a saturated version
+                // of the stamp colour, so warm light bleeds into
+                // the photo around every digit. Blur scales with
+                // the font size (about half of it at the default),
+                // so the extra line glows in proportion too.
+                var blur = fs * (0.12 + glowT * 0.58);
+                var passes = 4;
+                ctx.fillStyle = glowColor(state.color, 1);
+                ctx.shadowColor = glowColor(state.color, 0.55 + glowT * 0.4);
+                for (var p = 0; p < passes; p++) {
+                  // Widest, faintest bleed first, tightening toward
+                  // the glyphs so the halo falls off like real light.
+                  ctx.shadowBlur = blur * (1 - p * 0.18);
+                  ctx.fillText(l.text, 0, y);
+                }
+                ctx.shadowBlur = 0;
+              }
+              // Bright core on top in the chosen stamp colour, so
+              // the digits stay crisp and readable inside the halo.
+              ctx.fillStyle = state.color;
+              ctx.fillText(l.text, 0, y);
+              ctx.fillText(l.text, 0, y);
+            }
+            y += fs + lineGap;
+          });
+          ctx.restore();
+        }
+
+        var previewGeom = null;
+        function renderPreview() {
+          if (!source) return;
+          var od = orientedDims();
+          var crop = cropRect(od.w, od.h);
+          previewGeom = renderTo(preview, Math.min(crop.w, 1400));
+          updateCropDragUI();
+        }
+
+        /* ---------------- Drag to reposition crop ----------------
+           Dragging moves the photo under the fixed frame, so the
+           stamp, grid, filters and border stay put and only the
+           picture slides. The pointer delta in display pixels is
+           converted to source pixels (via the photo area's
+           displayed size, so any border is accounted for) and
+           then to a fraction of the slack; the fraction is
+           clamped to 0–1 so the crop can never slide past the
+           photo's edges and show empty space. */
+        var cropHintRow = $("cropHintRow");
+        function updateCropDragUI() {
+          var active = !!cropInfo();
+          preview.classList.toggle("crop-draggable", active);
+          cropHintRow.classList.toggle("hidden", !active);
+          preview.setAttribute("aria-label", active
+            ? "Preview of your photo with the date stamp applied. Drag to choose which part of the photo the crop keeps, use arrow keys to nudge, or double-click to centre the crop."
+            : "Preview of your photo with the date stamp applied.");
+        }
+        function centreCrop() {
+          state.cropX = 0.5;
+          state.cropY = 0.5;
+          renderPreview();
+        }
+        $("centreCropBtn").addEventListener("click", centreCrop);
+
+        var cropDrag = null;
+        preview.addEventListener("pointerdown", function (e) {
+          var info = cropInfo();
+          if (!info || !previewGeom) return;
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          var rect = preview.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          cropDrag = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            startCropX: clamp01(state.cropX),
+            startCropY: clamp01(state.cropY),
+            cropW: info.crop.w,
+            cropH: info.crop.h,
+            slackX: info.slackX,
+            slackY: info.slackY,
+            // Displayed size of the photo area inside any border.
+            photoDispW: rect.width * previewGeom.imgW / preview.width,
+            photoDispH: rect.height * previewGeom.imgH / preview.height
+          };
+          try { preview.setPointerCapture(e.pointerId); } catch (err) {}
+          preview.classList.add("crop-dragging");
+          e.preventDefault();
+        });
+        preview.addEventListener("pointermove", function (e) {
+          if (!cropDrag || e.pointerId !== cropDrag.pointerId) return;
+          // The photo follows the pointer: dragging right reveals
+          // more of the left side, so the crop window moves left.
+          if (cropDrag.slackX > 0.5 && cropDrag.photoDispW > 0) {
+            var dxSource = (e.clientX - cropDrag.startX) * cropDrag.cropW / cropDrag.photoDispW;
+            state.cropX = clamp01(cropDrag.startCropX - dxSource / cropDrag.slackX);
+          }
+          if (cropDrag.slackY > 0.5 && cropDrag.photoDispH > 0) {
+            var dySource = (e.clientY - cropDrag.startY) * cropDrag.cropH / cropDrag.photoDispH;
+            state.cropY = clamp01(cropDrag.startCropY - dySource / cropDrag.slackY);
+          }
+          renderPreview();
+        });
+        function endCropDrag(e) {
+          if (!cropDrag || (e && e.pointerId !== cropDrag.pointerId)) return;
+          cropDrag = null;
+          preview.classList.remove("crop-dragging");
+        }
+        preview.addEventListener("pointerup", endCropDrag);
+        preview.addEventListener("pointercancel", endCropDrag);
+        preview.addEventListener("lostpointercapture", endCropDrag);
+        preview.addEventListener("dblclick", function () {
+          if (cropInfo()) centreCrop();
+        });
+        preview.addEventListener("keydown", function (e) {
+          var info = cropInfo();
+          if (!info) return;
+          var step = e.shiftKey ? 0.1 : 0.02;
+          var handled = true;
+          // Arrows move the crop window toward that side of the photo.
+          if (e.key === "ArrowLeft" && info.slackX > 0.5) state.cropX = clamp01(state.cropX - step);
+          else if (e.key === "ArrowRight" && info.slackX > 0.5) state.cropX = clamp01(state.cropX + step);
+          else if (e.key === "ArrowUp" && info.slackY > 0.5) state.cropY = clamp01(state.cropY - step);
+          else if (e.key === "ArrowDown" && info.slackY > 0.5) state.cropY = clamp01(state.cropY + step);
+          else handled = false;
+          if (handled) {
+            e.preventDefault();
+            renderPreview();
+          }
+        });
+
+        /* ---------------- UI sync helpers ---------------- */
+        function setPressed(containerId, value) {
+          var el = $(containerId);
+          if (!el) return;
+          Array.prototype.forEach.call(el.querySelectorAll("button"), function (b) {
+            var v = b.getAttribute("data-value") || b.getAttribute("data-preset") || b.getAttribute("data-color");
+            b.setAttribute("aria-pressed", String(v === String(value)));
+          });
+        }
+        function clearPressed(containerId) {
+          var el = $(containerId);
+          if (!el) return;
+          Array.prototype.forEach.call(el.querySelectorAll("button"), function (b) {
+            b.setAttribute("aria-pressed", "false");
+          });
+        }
+
+        var sliders = [
+          ["sizeRange", "sizeOut", "size", function (v) { return v.toFixed(1) + "%"; }],
+          ["opacityRange", "opacityOut", "opacity", function (v) { return v + "%"; }],
+          ["glowRange", "glowOut", "glow", function (v) { return v; }],
+          ["spacingRange", "spacingOut", "spacing", function (v) { return Math.round(v) + "%"; }],
+          ["insetRange", "insetOut", "inset", function (v) { return v.toFixed(2).replace(/\.?0+$/, "") + "%"; }],
+          ["tiltRange", "tiltOut", "tilt", function (v) { return v.toFixed(2).replace(/\.?0+$/, "") + "°"; }],
+          ["brightRange", "brightOut", "brightness", function (v) { return v + "%"; }],
+          ["contrastRange", "contrastOut", "contrast", function (v) { return v + "%"; }],
+          ["satRange", "satOut", "saturation", function (v) { return v + "%"; }],
+          ["warmRange", "warmOut", "warmth", function (v) { return (v > 0 ? "+" : "") + v; }],
+          ["grainRange", "grainOut", "grain", function (v) { return v + "%"; }],
+          ["vigRange", "vigOut", "vignette", function (v) { return v + "%"; }],
+          ["gridOpacityRange", "gridOpacityOut", "gridOpacity", function (v) { return v + "%"; }],
+          ["borderRange", "borderOut", "border", function (v) { return v.toFixed(2).replace(/\.?0+$/, "") + "%"; }]
+        ];
+
+        function syncSliders() {
+          sliders.forEach(function (cfg) {
+            $(cfg[0]).value = state[cfg[2]];
+            $(cfg[1]).textContent = cfg[3](Number(state[cfg[2]]));
+          });
+        }
+
+        function syncAll() {
+          setPressed("modeSeg", state.mode);
+          setPressed("fontSeg", state.font);
+          setPressed("timeSeg", state.showTime ? "on" : "off");
+          setPressed("posGrid", state.position);
+          setPressed("gridSeg", state.grid ? "on" : "off");
+          setPressed("cropSeg", state.crop);
+          setPressed("frameSeg", state.frame);
+          setPressed("formatSeg", state.exportFormat);
+          setPressed("swatches", state.color);
+          $("formatSelect").value = state.format;
+          $("customText").value = state.customText;
+          $("extraText").value = state.extraText;
+          $("customColor").value = state.color;
+          $("dateFields").classList.toggle("hidden", state.mode !== "date");
+          $("customField").classList.toggle("hidden", state.mode !== "custom");
+          syncSliders();
+        }
+
+        sliders.forEach(function (cfg) {
+          $(cfg[0]).addEventListener("input", function (e) {
+            state[cfg[2]] = parseFloat(e.target.value);
+            $(cfg[1]).textContent = cfg[3](state[cfg[2]]);
+            if (["brightness","contrast","saturation","warmth","grain","vignette"].indexOf(cfg[2]) >= 0) {
+              clearPressed("lookPresets");
+            }
+            renderPreview();
+          });
+        });
+
+        function segHandler(containerId, apply) {
+          $(containerId).addEventListener("click", function (e) {
+            var btn = e.target.closest("button");
+            if (!btn) return;
+            apply(btn.getAttribute("data-value"));
+            syncAll();
+            renderPreview();
+          });
+        }
+        segHandler("modeSeg", function (v) { state.mode = v; clearPressed("stampPresets"); });
+        segHandler("fontSeg", function (v) { state.font = v; });
+        segHandler("timeSeg", function (v) { state.showTime = v === "on"; });
+        segHandler("posGrid", function (v) { state.position = v; });
+        segHandler("gridSeg", function (v) { state.grid = v === "on"; });
+        segHandler("cropSeg", function (v) { state.crop = v; });
+        segHandler("frameSeg", function (v) { state.frame = v; });
+        segHandler("formatSeg", function (v) { state.exportFormat = v; });
+
+        $("swatches").addEventListener("click", function (e) {
+          var btn = e.target.closest("button[data-color]");
+          if (!btn) return;
+          state.color = btn.getAttribute("data-color");
+          syncAll();
+          renderPreview();
+        });
+        $("customColor").addEventListener("input", function (e) {
+          state.color = e.target.value;
+          setPressed("swatches", state.color);
+          renderPreview();
+        });
+
+        $("formatSelect").addEventListener("change", function (e) {
+          state.format = e.target.value;
+          clearPressed("stampPresets");
+          renderPreview();
+        });
+        $("dateInput").addEventListener("input", renderPreview);
+        $("timeInput").addEventListener("input", renderPreview);
+        $("customText").addEventListener("input", function (e) { state.customText = e.target.value; renderPreview(); });
+        $("extraText").addEventListener("input", function (e) {
+          state.extraText = e.target.value;
+          if (state.extraText.trim()) state.showExtra = true;
+          renderPreview();
+        });
+
+        function setToday() {
+          var now = new Date();
+          $("dateInput").value = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+          $("timeInput").value = pad(now.getHours()) + ":" + pad(now.getMinutes());
+        }
+        $("todayBtn").addEventListener("click", function () { setToday(); renderPreview(); });
+
+        /* ---------------- Presets ---------------- */
+        // Layout presets. "Date + Time" is the default matched to
+        // the reference photo: DD/MM/YYYY  HH:MM, medium condensed
+        // digits, bottom right with a 5.5% right margin, faintly glowing
+        // warm amber at 94% opacity. "Big Date" is the date only at that same
+        // size; "Small Date" is the date only at 60% of that size.
+        // The extra line is an optional add-on, not tied to any
+        // preset, and colour is a separate choice (the swatches
+        // below), so no preset touches state.color or the extra
+        // line. The size slider still adjusts on top of each
+        // preset's base size.
+        var STAMP_PRESETS = {
+          dateTime:  { mode: "date", format: "dmySlash", showTime: true,  size: 4.5, opacity: 94, glow: 2, inset: 5.5, position: "br", tilt: 0 },
+          bigDate:   { mode: "date", format: "dmySlash", showTime: false, size: 4.5, opacity: 94, glow: 2, inset: 5.5, position: "br", tilt: 0 },
+          smallDate: { mode: "date", format: "dmySlash", showTime: false, size: 2.7, opacity: 94, glow: 2, inset: 5.5, position: "br", tilt: 0 }
+        };
+        $("stampPresets").addEventListener("click", function (e) {
+          var btn = e.target.closest("button[data-preset]");
+          if (!btn) return;
+          var name = btn.getAttribute("data-preset");
+          Object.assign(state, STAMP_PRESETS[name]);
+          syncAll();
+          setPressed("stampPresets", name);
+          renderPreview();
+        });
+
+        // Each filter is pushed far enough to be unmistakable at a
+        // glance and clearly different from the others. Every preset
+        // sets fade/flash/tint too, so switching never leaves a cast
+        // behind — B&W in particular zeroes warmth and tint and sets
+        // saturation to exactly 0. Faded film's softness comes from
+        // its low contrast, lifted blacks (fade), grain and pale
+        // wash rather than a blur pass; those are dialled back so
+        // it reads sharper while staying faded. Golden hour keeps
+        // a warm cast at reduced warmth/tint so it is golden
+        // without going yellow.
+        var LOOK_PRESETS = {
+          original: { brightness: 100, contrast: 100, saturation: 100, warmth: 0,   grain: 0,  vignette: 0,  fade: 0,  flash: 0,   tintR: 0,   tintG: 0,   tintB: 0,   tintAlpha: 0 },
+          flash:    { brightness: 116, contrast: 130, saturation: 148, warmth: -20, grain: 24, vignette: 58, fade: 0,  flash: 100, tintR: 110, tintG: 150, tintB: 255, tintAlpha: 0.08 },
+          faded:    { brightness: 112, contrast: 78,  saturation: 58,  warmth: 6,   grain: 44, vignette: 18, fade: 26, flash: 0,   tintR: 242, tintG: 240, tintB: 236, tintAlpha: 0.05 },
+          golden:   { brightness: 110, contrast: 114, saturation: 120, warmth: 30,  grain: 20, vignette: 38, fade: 6,  flash: 0,   tintR: 255, tintG: 165, tintB: 70,  tintAlpha: 0.11 },
+          mono:     { brightness: 105, contrast: 140, saturation: 0,   warmth: 0,   grain: 32, vignette: 44, fade: 0,  flash: 0,   tintR: 0,   tintG: 0,   tintB: 0,   tintAlpha: 0 }
+        };
+        $("lookPresets").addEventListener("click", function (e) {
+          var btn = e.target.closest("button[data-preset]");
+          if (!btn) return;
+          Object.assign(state, LOOK_PRESETS[btn.getAttribute("data-preset")]);
+          syncSliders();
+          setPressed("lookPresets", btn.getAttribute("data-preset"));
+          renderPreview();
+        });
+
+        /* ---------------- Photo loading ---------------- */
+        function updateFileInfo() {
+          $("fileInfo").textContent = sourceName + " · " + source.width + " × " + source.height;
+        }
+
+        function loadFile(file) {
+          if (!file) return;
+          if (!/^image\//.test(file.type)) {
+            toast("That file isn’t an image — try a JPG or PNG.");
+            return;
+          }
+          var url = URL.createObjectURL(file);
+          var img = new Image();
+          img.onload = function () {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            objectUrl = url;
+            source = img;
+            sourceName = file.name || "pasted photo";
+            state.rotation = 0;
+            state.flip = false;
+            state.cropX = 0.5;
+            state.cropY = 0.5;
+            if (file.lastModified) {
+              var d = new Date(file.lastModified);
+              $("dateInput").value = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+              $("timeInput").value = pad(d.getHours()) + ":" + pad(d.getMinutes());
+            }
+            updateFileInfo();
+            renderPreview();
+            toast("Photo loaded — stamp set to its file date.");
+          };
+          img.onerror = function () {
+            URL.revokeObjectURL(url);
+            toast("Couldn’t read that image. HEIC files may need converting to JPG first.");
+          };
+          img.src = url;
+        }
+
+        var fileInput = $("fileInput");
+        $("uploadBtn").addEventListener("click", function () { fileInput.click(); });
+        fileInput.addEventListener("change", function () {
+          loadFile(fileInput.files[0]);
+          fileInput.value = "";
+        });
+        $("sampleBtn").addEventListener("click", function () {
+          source = makeSample();
+          sourceName = "sample scene";
+          state.rotation = 0; state.flip = false;
+          state.cropX = 0.5; state.cropY = 0.5;
+          updateFileInfo();
+          renderPreview();
+          toast("Sample scene loaded — drop your own photo anytime.");
+        });
+        $("rotateBtn").addEventListener("click", function () {
+          state.rotation = (state.rotation + 90) % 360;
+          state.cropX = 0.5; state.cropY = 0.5;
+          renderPreview();
+        });
+        $("flipBtn").addEventListener("click", function () {
+          state.flip = !state.flip;
+          state.cropX = 0.5; state.cropY = 0.5;
+          renderPreview();
+        });
+
+        ["dragenter", "dragover"].forEach(function (ev) {
+          stage.addEventListener(ev, function (e) { e.preventDefault(); stage.classList.add("dragging"); });
+        });
+        ["dragleave", "drop"].forEach(function (ev) {
+          stage.addEventListener(ev, function (e) { e.preventDefault(); stage.classList.remove("dragging"); });
+        });
+        stage.addEventListener("drop", function (e) {
+          var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          loadFile(f);
+        });
+        document.addEventListener("paste", function (e) {
+          var items = e.clipboardData && e.clipboardData.items;
+          if (!items) return;
+          for (var i = 0; i < items.length; i++) {
+            if (/^image\//.test(items[i].type)) {
+              loadFile(items[i].getAsFile());
+              break;
+            }
+          }
+        });
+
+        /* ---------------- Export ---------------- */
+        function exportCanvas() {
+          var od = orientedDims();
+          var crop = cropRect(od.w, od.h);
+          var sel = $("exportWidth").value;
+          var w = sel === "orig" ? Math.min(crop.w, 5000) : parseInt(sel, 10);
+          var c = document.createElement("canvas");
+          renderTo(c, w);
+          return c;
+        }
+        function fileName() {
+          var dVal = $("dateInput").value;
+          var stamp = dVal ? dVal.replace(/-/g, "") : "photo";
+          return "digicam-" + stamp + "." + (state.exportFormat === "jpg" ? "jpg" : "png");
+        }
+        function download() {
+          var c = exportCanvas();
+          var type = state.exportFormat === "jpg" ? "image/jpeg" : "image/png";
+          c.toBlob(function (blob) {
+            if (!blob) { toast("Export failed — try a smaller width."); return; }
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = fileName();
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+            toast("Saved " + fileName() + " (" + c.width + " × " + c.height + ")");
+          }, type, 0.92);
+        }
+        $("downloadBtn").addEventListener("click", download);
+        $("downloadTopBtn").addEventListener("click", download);
+
+        $("copyBtn").addEventListener("click", function () {
+          if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
+            toast("Clipboard copy isn’t available here — use Download instead.");
+            return;
+          }
+          var c = exportCanvas();
+          c.toBlob(function (blob) {
+            if (!blob) { toast("Copy failed — use Download instead."); return; }
+            navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).then(
+              function () { toast("Stamped photo copied — paste it anywhere."); },
+              function () { toast("Copy was blocked — use Download instead."); }
+            );
+          }, "image/png");
+        });
+
+        $("resetBtn").addEventListener("click", function () {
+          var keepRotation = state.rotation, keepFlip = state.flip;
+          state = Object.assign({}, DEFAULTS);
+          state.rotation = keepRotation;
+          state.flip = keepFlip;
+          setToday();
+          syncAll();
+          setPressed("stampPresets", "dateTime");
+          setPressed("lookPresets", "original");
+          renderPreview();
+          toast("Settings reset.");
+        });
+
+        $("downloadHtmlBtn").addEventListener("click", function () {
+          var html = "<!doctype html>\n" + document.documentElement.outerHTML;
+          var blob = new Blob([html], { type: "text/html" });
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "index.html";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+          toast("Editor downloaded as a single index.html — ready for GitHub Pages.");
+        });
+
+        /* ---------------- Init ---------------- */
+        source = makeSample();
+        setToday();
+        syncAll();
+        setPressed("stampPresets", "dateTime");
+        setPressed("lookPresets", "original");
+        updateFileInfo();
+        renderPreview();
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.load("500 40px 'Barlow Semi Condensed'");
+          document.fonts.ready.then(renderPreview);
+        }
+      })();
+    </script>
+  </body>
+</html>
